@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The window the OS shows before Flutter draws. Flat colour, no gradient,
+     matching the app icon background so launch is one continuous surface
+     instead of a white flash. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/launch_background" />
+</layer-list>

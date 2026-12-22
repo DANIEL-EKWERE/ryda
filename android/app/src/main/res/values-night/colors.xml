@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches RydaTheme.darkCanvas so the launch window does not flash
+         light before a dark-mode app draws its first frame. -->
+    <color name="launch_background">#14100A</color>
+</resources>

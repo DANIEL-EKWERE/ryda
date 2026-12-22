@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FCF8DD</color>
+    <!-- Launch window, so the cold-start flash is the icon cream
+         rather than white. -->
+    <color name="launch_background">#FCF8DD</color>
+</resources>
