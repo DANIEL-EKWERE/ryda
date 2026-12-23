@@ -36,9 +36,14 @@ class ApiService {
   static final ApiService instance = ApiService._();
 
   static const _tokenKey = 'ryda_token';
+  static const _refreshKey = 'ryda_refresh';
   static const _nameKey = 'ryda_name';
 
   String? _token;
+
+  /// One refresh at a time, shared by every caller that hit 401 on the
+  /// same dead token.
+  Future<bool>? _refreshing;
 
   Future<String?> get token async {
     if (_token != null) return _token;
@@ -48,18 +53,57 @@ class ApiService {
 
   Future<bool> get isSignedIn async => (await token)?.isNotEmpty == true;
 
-  Future<void> _store(String token, String name) async {
+  Future<void> _store(String token, String name,
+      {String? refreshToken}) async {
     _token = token;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, token);
     await prefs.setString(_nameKey, name);
+    // Kept so an expired access token can be renewed in the background.
+    // Sign-in used to drop this on the floor, which made every session end
+    // hard the moment the access token aged out -- the rider was bounced to
+    // the login screen with no way to avoid it.
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await prefs.setString(_refreshKey, refreshToken);
+    }
   }
 
   Future<void> signOut() async {
     _token = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
+    await prefs.remove(_refreshKey);
     await prefs.remove(_nameKey);
+  }
+
+  /// Exchange the refresh token for a new access token.
+  ///
+  /// Returns false when there is nothing to renew with, or the refresh
+  /// token has expired too -- then the rider really does have to sign in.
+  Future<bool> _refresh() async {
+    final prefs = await SharedPreferences.getInstance();
+    final refresh = prefs.getString(_refreshKey) ?? '';
+    if (refresh.isEmpty) return false;
+    try {
+      final res = await http
+          .post(_url('token/refresh'),
+              headers: const {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+              },
+              body: jsonEncode({'refresh': refresh}))
+          .timeout(AppConfig.requestTimeout);
+      if (res.statusCode != 200) return false;
+      final body = jsonDecode(res.body);
+      if (body is! Map) return false;
+      final token = (body['access'] ?? body['access_token'] ?? '').toString();
+      if (token.isEmpty) return false;
+      _token = token;
+      await prefs.setString(_tokenKey, token);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Uri _url(String path) => Uri.parse('${AppConfig.baseUrl}/$path');
@@ -127,6 +171,7 @@ class ApiService {
     String path, {
     Map<String, dynamic>? body,
     bool auth = true,
+    bool retrying = false,
   }) async {
     final uri = _url(path);
     try {
@@ -142,6 +187,15 @@ class ApiService {
           response = await http
               .post(uri, headers: headers, body: jsonEncode(body ?? {}))
               .timeout(AppConfig.requestTimeout);
+      }
+      // An expired token is routine and the refresh token exists to fix it
+      // without sending the rider back to a login screen mid-shift.
+      if (response.statusCode == 401 && auth && !retrying) {
+        final renewed = await (_refreshing ??= _refresh());
+        _refreshing = null;
+        if (renewed) {
+          return _send(method, path, body: body, auth: auth, retrying: true);
+        }
       }
       return _unwrap(response);
     } on ApiException {
@@ -302,7 +356,9 @@ class ApiService {
     if (token.isEmpty) {
       throw const ApiException('Sign-in failed. Please try again.');
     }
-    await _store(token, (map['name'] ?? '').toString());
+    await _store(token, (map['name'] ?? '').toString(),
+        refreshToken: (map['refresh_token'] ?? map['refresh'] ?? '')
+            .toString());
 
     return RiderProfile(
       name: (map['name'] ?? '').toString(),

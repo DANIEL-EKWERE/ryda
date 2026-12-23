@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../models/onboarding.dart';
 import '../services/api_service.dart';
 import '../widgets/notify.dart';
 import '../widgets/ui.dart';
+import 'home_screen.dart';
 
 /// Everything a rider must give us before they can carry an order.
 ///
@@ -23,7 +25,8 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with WidgetsBindingObserver {
   final _form = GlobalKey<FormState>();
   final _plate = TextEditingController();
   final _model = TextEditingController();
@@ -48,19 +51,78 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   GeoOption? _lga;
   bool _loadingLgas = false;
 
+  /// Re-checks the application while it is with the reviewer.
+  ///
+  /// The screen used to load its status once and never again, so a rider
+  /// approved while looking at it stayed on "Under review" until they
+  /// killed the app or signed in again. Approval is someone else's action
+  /// on another machine; the app has to go and look.
+  Timer? _poll;
+
   @override
   void initState() {
     super.initState();
+    // Also re-checks when the app comes back to the foreground -- a rider
+    // waiting on a decision will put the phone down, and that is the moment
+    // the answer is most likely to have arrived.
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshStatus();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _poll?.cancel();
     for (final c in [_plate, _model, _licence, _expiry, _address, _kinName,
                      _kinPhone]) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// Poll only while there is a decision to wait for.
+  void _syncPolling(OnboardingStatus status) {
+    if (status.isUnderReview) {
+      _poll ??= Timer.periodic(
+          const Duration(seconds: 20), (_) => _refreshStatus());
+    } else {
+      _poll?.cancel();
+      _poll = null;
+    }
+  }
+
+  /// Fetch the status again and act on it, quietly.
+  ///
+  /// Failures are swallowed: this runs on a timer, and a rider with a poor
+  /// connection should not collect an error message every twenty seconds
+  /// for something they did not ask for.
+  Future<void> _refreshStatus() async {
+    try {
+      final status = await ApiService.instance.onboardingStatus();
+      if (!mounted) return;
+      setState(() => _status = status);
+      _syncPolling(status);
+      _goToDashboardIfApproved(status);
+    } catch (_) {
+      // Keep the screen as it is and try again on the next tick.
+    }
+  }
+
+  /// Straight to the dashboard the moment the application passes.
+  void _goToDashboardIfApproved(OnboardingStatus status) {
+    if (!status.isApproved || !status.isVerified) return;
+    _poll?.cancel();
+    _poll = null;
+    Notify.success(context, 'You are approved. Welcome aboard.');
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      (route) => false,
+    );
   }
 
   Future<void> _load() async {
@@ -74,6 +136,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _loading = false;
       });
       _fill(status, states);
+      _syncPolling(status);
+      // Covers the rider who was approved while the app was closed: they
+      // land here from the gate and should not see this screen at all.
+      _goToDashboardIfApproved(status);
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
