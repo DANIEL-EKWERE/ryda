@@ -141,7 +141,7 @@ class _PoolScreenState extends State<PoolScreen> {
         children: [
           Row(children: [
             Expanded(
-              child: Text(delivery.reference,
+              child: Text(delivery.title,
                   style: RydaTheme.heading.copyWith(
                       fontSize: 18, color: context.foreground)),
             ),
@@ -151,6 +151,18 @@ class _PoolScreenState extends State<PoolScreen> {
               RPill('${delivery.distanceKm} km straight line',
                   colour: context.subtle),
           ]),
+          if (delivery.etaMinutes != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                // "Roughly" earns its place: this is a straight line read
+                // as minutes, not a routed journey, and a rider who is
+                // held to an exact number they were never given will stop
+                // believing any of them.
+                'Roughly ${delivery.etaMinutes} min away',
+                style: RydaTheme.caption.copyWith(color: context.subtle),
+              ),
+            ),
           const SizedBox(height: 14),
           RDetail(
               icon: Icons.store_mall_directory_rounded,

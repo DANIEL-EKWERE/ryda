@@ -53,7 +53,7 @@ class CompletionScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: RydaTheme.display.copyWith(color: context.foreground)),
               const SizedBox(height: 8),
-              Text(delivery.reference,
+              Text(delivery.title,
                   textAlign: TextAlign.center,
                   style: RydaTheme.body.copyWith(color: context.subtle)),
               const SizedBox(height: 30),

@@ -11,6 +11,9 @@ class IncomingOrder {
   final int orderId;
   final String reference;
 
+  /// What the food is. The reference means nothing to a rider.
+  final String? contents;
+
   /// Plain words from the backend ("Vendors shopping"), not a raw status.
   final String stage;
   final String? deliveryArea;
@@ -26,9 +29,12 @@ class IncomingOrder {
   /// estimate before that.
   final DateTime? readyEstimateAt;
 
+  String get title => contents ?? 'Order #$reference';
+
   const IncomingOrder({
     required this.orderId,
     required this.reference,
+    this.contents,
     required this.stage,
     this.deliveryArea,
     this.itemCount = 0,
@@ -49,6 +55,9 @@ class IncomingOrder {
   factory IncomingOrder.fromJson(Map<String, dynamic> json) => IncomingOrder(
         orderId: (json['order_id'] as num?)?.toInt() ?? 0,
         reference: json['reference']?.toString() ?? '',
+        contents: (json['contents'] as String?)?.trim().isEmpty == true
+            ? null
+            : json['contents'] as String?,
         stage: json['stage']?.toString() ?? '',
         deliveryArea: json['delivery_area']?.toString(),
         itemCount: (json['item_count'] as num?)?.toInt() ?? 0,

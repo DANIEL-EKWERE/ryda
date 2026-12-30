@@ -118,7 +118,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(delivery.reference,
+                Text(delivery.title,
                     style: RydaTheme.body.copyWith(
                         fontWeight: FontWeight.w700,
                         color: context.foreground)),

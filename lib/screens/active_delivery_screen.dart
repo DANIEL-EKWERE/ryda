@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/theme.dart';
+import '../widgets/delivery_countdown.dart';
 import '../models/delivery.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
@@ -138,8 +139,15 @@ class _ActiveDeliveryScreenState extends State<ActiveDeliveryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_delivery.reference),
+        title: Text(_delivery.title),
         actions: [
+          // In the bar rather than down the page: the time left is the one
+          // thing a rider should not have to scroll for.
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: DeliveryCountdown(due: _delivery.deliverBy),
+          ),
+          const SizedBox(width: 6),
           IconButton(
             tooltip: 'Report a problem',
             icon: const Icon(Icons.report_problem_outlined),

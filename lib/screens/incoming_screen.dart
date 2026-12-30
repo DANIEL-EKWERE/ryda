@@ -187,7 +187,7 @@ class _IncomingScreenState extends State<IncomingScreen> {
         children: [
           Row(children: [
             Expanded(
-              child: Text(order.reference,
+              child: Text(order.title,
                   style: RydaTheme.heading
                       .copyWith(fontSize: 18, color: context.foreground)),
             ),

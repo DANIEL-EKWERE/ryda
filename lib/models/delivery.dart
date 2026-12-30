@@ -9,6 +9,13 @@ class Delivery {
   final int id;
   final int orderId;
   final String reference;
+
+  /// What the food is, e.g. "Egusi Soup and 2 more".
+  ///
+  /// The reference identifies the order to us; it tells the rider nothing.
+  /// Shown in its place everywhere, with the reference kept for support.
+  final String? contents;
+
   final String status;
   final String? deliveryArea;
   final int itemCount;
@@ -23,6 +30,18 @@ class Delivery {
   final List<DeliveryItem> items;
 
   final double? distanceKm;
+
+  /// Travel estimate for [distanceKm]. Straight-line, so it is labelled as
+  /// an estimate and never presented as a routed time.
+  final int? etaMinutes;
+
+  /// When the delivery is due. Set once by the server at acceptance.
+  ///
+  /// The countdown subtracts from this rather than ticking a stored number
+  /// down, which is what lets it survive the app being killed: there is no
+  /// local state to lose, so reopening cannot restart or extend it.
+  final DateTime? deliverBy;
+
   final DateTime? assignedAt;
   final DateTime? dispatchedAt;
   final DateTime? deliveredAt;
@@ -33,6 +52,7 @@ class Delivery {
     required this.id,
     required this.orderId,
     required this.reference,
+    this.contents,
     required this.status,
     this.deliveryArea,
     this.itemCount = 0,
@@ -44,6 +64,8 @@ class Delivery {
     this.longitude,
     this.items = const [],
     this.distanceKm,
+    this.etaMinutes,
+    this.deliverBy,
     this.assignedAt,
     this.dispatchedAt,
     this.deliveredAt,
@@ -68,6 +90,9 @@ class Delivery {
         id: json['id'] as int,
         orderId: (json['order_id'] ?? 0) as int,
         reference: (json['reference'] ?? '').toString(),
+        contents: (json['contents'] as String?)?.trim().isEmpty == true
+            ? null
+            : json['contents'] as String?,
         status: (json['status'] ?? '').toString(),
         deliveryArea: json['delivery_area'] as String?,
         itemCount: (json['item_count'] ?? 0) as int,
@@ -82,12 +107,29 @@ class Delivery {
             .map(DeliveryItem.fromJson)
             .toList(),
         distanceKm: _toDouble(json['distance_km']),
+        etaMinutes: (json['eta_minutes'] as num?)?.round(),
+        deliverBy: _toDate(json['deliver_by']),
         assignedAt: _toDate(json['assigned_at']),
         dispatchedAt: _toDate(json['dispatched_at']),
         deliveredAt: _toDate(json['delivered_at']),
         failureReason: json['failure_reason'] as String?,
         note: json['note'] as String?,
       );
+
+  /// What to put on screen as the job's name.
+  ///
+  /// Falls back to the reference only when the order has nothing nameable
+  /// in it, which is better than an empty heading.
+  String get title => contents ?? 'Order #$reference';
+
+  /// "3.2 km · about 11 min", or whichever half we actually know.
+  String? get distanceSummary {
+    final parts = <String>[
+      if (distanceKm != null) '${distanceKm!.toStringAsFixed(1)} km',
+      if (etaMinutes != null) 'about $etaMinutes min',
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 
   bool get isAssigned => status == 'assigned';
   bool get isInTransit => status == 'in_transit';

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config/theme.dart';
+import '../widgets/delivery_countdown.dart';
 import '../models/delivery.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
@@ -362,11 +363,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   colour: delivery.isInTransit
                       ? RydaTheme.info
                       : RydaTheme.warning),
+              const SizedBox(width: 8),
+              DeliveryCountdown(due: delivery.deliverBy, compact: true),
               const Spacer(),
               Icon(Icons.chevron_right_rounded, color: context.subtle),
             ]),
             const SizedBox(height: 16),
-            Text(delivery.reference,
+            Text(delivery.title,
                 style: RydaTheme.display
                     .copyWith(fontSize: 24, color: context.foreground)),
             const SizedBox(height: 6),
@@ -379,6 +382,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     overflow: TextOverflow.ellipsis),
               ),
             ]),
+            if (delivery.distanceSummary != null) ...[
+              const SizedBox(height: 4),
+              Row(children: [
+                Icon(Icons.near_me_rounded, size: 15, color: context.subtle),
+                const SizedBox(width: 6),
+                Text(delivery.distanceSummary!,
+                    style: RydaTheme.caption.copyWith(color: context.subtle)),
+              ]),
+            ],
           ],
         ),
       );
